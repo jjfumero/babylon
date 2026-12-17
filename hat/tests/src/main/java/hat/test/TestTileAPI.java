@@ -2417,5 +2417,42 @@ public class TestTileAPI {
         }
     }
 
+    @HatTest
+    public void testTile54() {
+        // Where check with split half/half within the same tensor
+        var accelerator = new Accelerator(MethodHandles.lookup(), Backend.FIRST);
+        TestUtils.checkAcceleratorIsSupported(accelerator);
+        final int size = 8192;
+        final int tileSize = 128;
+        TensorF32 inputA = TensorF32.create(accelerator, size);
+        TensorF32 inputB = TensorF32.create(accelerator, size);
+        TensorF32 output = TensorF32.create(accelerator, size);
+
+        // Let's do half tensor below 10 and half above
+        Random r = new Random();
+        for (int i = 0; i < size; i++) {
+
+            float f;
+            if (i < size / 2) {
+                f = r.nextFloat(0, 10);
+            } else {
+                f = r.nextFloat(10, 100);
+            }
+
+            inputA.array(i, f);
+            inputB.array(i, 50);
+        }
+
+        accelerator.compute((@Reflect Compute) computeContext -> where1(computeContext, inputA, inputB, output, tileSize));
+
+        for (int i = 0; i < size; i++) {
+            float actual = inputB.array(i);
+            if (i < size / 2) {
+                actual = inputA.array(i);
+            }
+            HATAsserts.assertEquals(actual, output.array(i), 0.001f);
+        }
+    }
+
 
 }
